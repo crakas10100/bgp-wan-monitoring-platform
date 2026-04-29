@@ -1,0 +1,71 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["bgp_alertmanager:9093"]
+
+rule_files:
+  - "/etc/prometheus/alerts.yml"
+
+scrape_configs:
+  - job_name: "blackbox_icmp"
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    static_configs:
+      - targets:
+          - 10.50.0.1
+          - 10.50.1.1
+          - 10.50.2.2
+          - 10.50.3.2
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 192.168.119.10:9115
+
+  - job_name: "blackbox_bgp_tcp"
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - 10.50.0.1:179
+          - 10.50.1.1:179
+          - 10.50.2.2:179
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 192.168.119.10:9115
+
+  - job_name: "frr_hq"
+    static_configs:
+      - targets: ["172.21.0.10:9342"]
+        labels:
+          router: "hq"
+
+  - job_name: "frr_isp1"
+    static_configs:
+      - targets: ["172.21.0.11:9342"]
+        labels:
+          router: "isp1"
+
+  - job_name: "frr_isp2"
+    static_configs:
+      - targets: ["172.21.0.12:9342"]
+        labels:
+          router: "isp2"
+
+  - job_name: "frr_branch"
+    static_configs:
+      - targets: ["172.21.0.13:9342"]
+        labels:
+          router: "branch"

@@ -1,0 +1,179 @@
+networks:
+  net_isp1_hq:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.50.0.0/29
+          gateway: 10.50.0.6
+  net_isp2_hq:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.50.1.0/29
+          gateway: 10.50.1.6
+  net_isp1_branch:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.50.2.0/29
+          gateway: 10.50.2.6
+  net_hq_branch:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.50.3.0/29
+          gateway: 10.50.3.6
+  net_monitoring:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+          gateway: 172.21.0.254
+
+services:
+  isp1:
+    image: frrouting/frr:latest
+    container_name: bgp_isp1
+    hostname: isp1
+    privileged: true
+    networks:
+      net_isp1_hq:
+        ipv4_address: 10.50.0.1
+      net_isp1_branch:
+        ipv4_address: 10.50.2.1
+      net_monitoring:
+        ipv4_address: 172.21.0.11
+    volumes:
+      - ./routers/isp1/frr:/etc/frr
+
+  isp2:
+    image: frrouting/frr:latest
+    container_name: bgp_isp2
+    hostname: isp2
+    privileged: true
+    networks:
+      net_isp2_hq:
+        ipv4_address: 10.50.1.1
+      net_monitoring:
+        ipv4_address: 172.21.0.12
+    volumes:
+      - ./routers/isp2/frr:/etc/frr
+
+  hq:
+    image: frrouting/frr:latest
+    container_name: bgp_hq
+    hostname: hq
+    privileged: true
+    networks:
+      net_isp1_hq:
+        ipv4_address: 10.50.0.2
+      net_isp2_hq:
+        ipv4_address: 10.50.1.2
+      net_hq_branch:
+        ipv4_address: 10.50.3.1
+      net_monitoring:
+        ipv4_address: 172.21.0.10
+    volumes:
+      - ./routers/hq/frr:/etc/frr
+
+  branch:
+    image: frrouting/frr:latest
+    container_name: bgp_branch
+    hostname: branch
+    privileged: true
+    networks:
+      net_isp1_branch:
+        ipv4_address: 10.50.2.2
+      net_hq_branch:
+        ipv4_address: 10.50.3.2
+      net_monitoring:
+        ipv4_address: 172.21.0.13
+    volumes:
+      - ./routers/branch/frr:/etc/frr
+
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    container_name: bgp_blackbox
+    network_mode: host
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: bgp_prometheus
+    networks:
+      net_monitoring:
+        ipv4_address: 172.21.0.20
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml
+    ports:
+      - "9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: bgp_alertmanager
+    networks:
+      net_monitoring:
+        ipv4_address: 172.21.0.21
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+    ports:
+      - "9093:9093"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: bgp_grafana
+    networks:
+      net_monitoring:
+        ipv4_address: 172.21.0.30
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - bgp_grafana_data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+
+  frr_exporter_hq:
+    image: tynany/frr_exporter:latest
+    container_name: bgp_frr_hq
+    pid: "service:hq"
+    network_mode: "service:hq"
+    volumes:
+      - /run/frr:/run/frr:ro
+    command:
+      - '--frr.vtysh.path=/usr/bin/vtysh'
+
+  frr_exporter_isp1:
+    image: tynany/frr_exporter:latest
+    container_name: bgp_frr_isp1
+    pid: "service:isp1"
+    network_mode: "service:isp1"
+    volumes:
+      - /run/frr:/run/frr:ro
+    command:
+      - '--frr.vtysh.path=/usr/bin/vtysh'
+
+  frr_exporter_isp2:
+    image: tynany/frr_exporter:latest
+    container_name: bgp_frr_isp2
+    pid: "service:isp2"
+    network_mode: "service:isp2"
+    volumes:
+      - /run/frr:/run/frr:ro
+    command:
+      - '--frr.vtysh.path=/usr/bin/vtysh'
+
+  frr_exporter_branch:
+    image: tynany/frr_exporter:latest
+    container_name: bgp_frr_branch
+    pid: "service:branch"
+    network_mode: "service:branch"
+    volumes:
+      - /run/frr:/run/frr:ro
+    command:
+      - '--frr.vtysh.path=/usr/bin/vtysh'
+
+volumes:
+  bgp_grafana_data:

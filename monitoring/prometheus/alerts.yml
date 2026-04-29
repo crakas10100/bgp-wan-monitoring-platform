@@ -1,0 +1,21 @@
+groups:
+  - name: bgp_alerts
+    interval: 15s
+    rules:
+      - alert: BGPSessionDown
+        expr: probe_success{job="blackbox_bgp_tcp"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "BGP Session DOWN: {{ $labels.instance }}"
+          description: "BGP peer {{ $labels.instance }} is unreachable on port 179"
+
+      - alert: ISPLinkDown
+        expr: probe_success{job="blackbox_icmp"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "ISP Link DOWN: {{ $labels.instance }}"
+          description: "No ICMP response from {{ $labels.instance }}"
